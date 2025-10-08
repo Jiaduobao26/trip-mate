@@ -1,7 +1,7 @@
-import axios from 'axios';
+import axios from "axios";
 import { auth } from "../lib/firebase";
 
-const base = process.env.REACT_APP_API_BASE || 'http://localhost:4000/api';
+const base = process.env.REACT_APP_API_BASE || "http://localhost:4000/api";
 
 const api = axios.create({
   baseURL: base,
@@ -37,7 +37,8 @@ export async function getAttractions(payload) {
 }
 
 export async function getTripPlan(payload) {
-  const res = await api.post(`${base}/itinerary`, payload);
+  // const res = await api.post(`${base}/itinerary`, payload);
+  const res = await fetch("/mock/itinerary.json").then((r) => r.json());
   return res;
 }
 
@@ -51,13 +52,12 @@ export async function createTrip(payload) {
         data: {
           id: "1021",
           destination: payload?.destination || "San Francisco",
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
         },
       });
     }, 10000);
   });
 }
-
 
 export async function getTrip({ id }) {
   // const res = await api.get(`${base}/trips/${id}`);
@@ -67,14 +67,14 @@ export async function getTrip({ id }) {
     data: {
       destination: "San Francisco",
       duration: 8,
-      interests: ["ChIJmRyMs_mAhYARpViaf6JEWNE"]
+      interests: ["ChIJmRyMs_mAhYARpViaf6JEWNE"],
     },
   });
 }
 
 export async function getTripAttractions({ id }) {
   // const res = await api.get(`${base}/trips/${id}/attractions`);
-  const res = await fetch("/mock/attractions.json").then(r => r.json());
+  const res = await fetch("/mock/attractions.json").then((r) => r.json());
   return res;
 }
 
@@ -87,10 +87,8 @@ export async function getTripProcess({ id }) {
     status: Math.random() > 0.7 ? "ready" : "processing",
   };
 
-
-  const progress = trip.status === "ready"
-    ? 100
-    : Math.floor(Math.random() * 100);
+  const progress =
+    trip.status === "ready" ? 100 : Math.floor(Math.random() * 100);
 
   return Promise.resolve({
     success: true,
