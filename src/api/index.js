@@ -37,7 +37,8 @@ export async function getAttractions(payload) {
 }
 
 export async function getTripPlan(payload) {
-  const res = await api.post(`${base}/itinerary`, payload);
+  // const res = await api.post(`${base}/itinerary`, payload);
+  const res = await fetch("/mock/itinerary.json").then((r) => r.json());
   return res;
 }
 
