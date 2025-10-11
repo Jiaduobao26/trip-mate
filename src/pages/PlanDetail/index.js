@@ -11,14 +11,15 @@ import {
   getTripAttractions,
   getTrip,
   getTripPlan,
+  getItineraryById,
+  getItineraryRecommendations,
+  updateInterest,
 } from "../../api";
 import { dedupPlaces } from "../../utils/map";
 import { markerIcon, blueMarkerIcon, redMarkerIcon } from "../../assets";
 import ItineraryTimeline from "../../components/ItineraryTimeline";
 
 const DEFAULT_CENTER = { lat: 37.7749, lng: -122.4194 };
-const POLL_MS = [1000, 1500, 2000, 3000, 5000, 8000]; // Backoff strategy (configurable)
-const MAX_POLL_TIME_MS = 60_000; // Max polling time: 60s (configurable)
 
 export default function PlanDetail() {
   const { id } = useParams();
@@ -32,6 +33,7 @@ export default function PlanDetail() {
   const [plan, setPlan] = useState();
   const [displayPlan, setDisplayPlan] = useState(false);
   const [err, setErr] = useState(null);
+  const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
 
   const {
     markers,
@@ -45,49 +47,33 @@ export default function PlanDetail() {
 
   const onMapLoad = (map) => (mapRef.current = map);
 
+  // Function to calculate center from attractions
+  const calculateMapCenter = (attractions) => {
+    if (!attractions || attractions.length === 0) {
+      return DEFAULT_CENTER;
+    }
+
+    // Filter out attractions without valid coordinates
+    const validAttractions = attractions.filter(
+      a => a.location?.lat && a.location?.lng && 
+           !isNaN(a.location.lat) && !isNaN(a.location.lng)
+    );
+
+    if (validAttractions.length === 0) {
+      return DEFAULT_CENTER;
+    }
+
+    // Calculate the average center point
+    const centerLat = validAttractions.reduce((sum, a) => sum + a.location.lat, 0) / validAttractions.length;
+    const centerLng = validAttractions.reduce((sum, a) => sum + a.location.lng, 0) / validAttractions.length;
+
+    return { lat: centerLat, lng: centerLng };
+  };
+
   useEffect(() => {
     if (!id) return;
     const ac = new AbortController();
     const { signal } = ac;
-
-    let stopped = false;
-    const stop = () => {
-      stopped = true;
-    };
-
-    async function sleep(ms) {
-      await new Promise((r) => setTimeout(r, ms));
-    }
-
-    async function pollUntilReady() {
-      const t0 = Date.now();
-      let attempt = 0;
-
-      while (!stopped && !signal.aborted) {
-        // Timeout safeguard
-        if (Date.now() - t0 > MAX_POLL_TIME_MS) {
-          throw new Error("Polling timed out");
-        }
-
-        // Tracking processing progress
-        const { data } = await getTripProcess(id, { signal });
-        const status = data?.status || "pending"; // 'processing' | 'ready' | 'error'
-
-        if (status === "ready") {
-          return data;
-        }
-        if (status === "error") {
-          throw new Error(data?.message || "Attractions generation failed");
-        }
-
-        // Retry after a short delay if not ready
-        const wait = POLL_MS[Math.min(attempt, POLL_MS.length - 1)];
-        attempt++;
-        await sleep(wait);
-      }
-      // Handle external stop or route change
-      throw new DOMException("aborted", "AbortError");
-    }
 
     async function run() {
       try {
@@ -96,34 +82,80 @@ export default function PlanDetail() {
         setAttractions([]);
         clearMarkers();
 
-        // Retrieve basic information while running polling in parallel
-        const tripPromise = getTrip(id, { signal });
-
-        // Continue polling until the status becomes ready
-        await pollUntilReady();
-
-        // Once ready, retrieve the list
-        const [tripData, listData] = await Promise.all([
-          tripPromise,
-          getTripAttractions(id, { signal }),
+        // Fetch itinerary details and recommendations from backend
+        const [itineraryData, recommendationsData] = await Promise.all([
+          getItineraryById(id),
+          getItineraryRecommendations(id, 0, 50) // Get more recommendations
         ]);
 
-        const trip = tripData.data || {};
-        const list = listData.data || [];
-        setDestination(trip?.destination ?? null);
-        setInterests(trip?.interests ?? []);
-        trip?.destination && searchParams.set("destination", trip.destination);
-        setSearchParams(searchParams); // Modifies the URL in-place without triggering a full page reload
+        // Set basic trip info
+        setDestination(itineraryData?.destinationCity ?? null);
+        if (itineraryData?.destinationCity) {
+          searchParams.set("destination", itineraryData.destinationCity);
+          setSearchParams(searchParams);
+        }
 
-        const unique = dedupPlaces(list).map((value, index) => {
-          return { ...value, marker_id: index + 1 };
+        // Transform recommendations to match the expected attractions format
+        const recommendations = recommendationsData?.items || [];
+        
+        const transformedAttractions = recommendations.map((place, index) => ({
+          ...place,
+          marker_id: index + 1,
+          place_id: place.id,
+          // Extract lat/lng from the backend's location object
+          latitude: place.location?.lat || 37.7749, // Fallback to SF coordinates
+          longitude: place.location?.lng || -122.4194,
+          location: {
+            lat: place.location?.lat || 37.7749,
+            lng: place.location?.lng || -122.4194
+          },
+          // Map backend fields to expected format
+          name: place.name,
+          address: place.address,
+          categories: place.categories || [],
+          // Store the itineraryPlaceRecordId for API calls - this is what the API expects as itineraryPlaceId
+          itineraryPlaceId: place.itineraryPlaceRecordId,
+          // Track pinned status (default to false as per your note)
+          pinned: place.pinned || false,
+        }));
+
+        setAttractions(transformedAttractions);
+
+        // Initialize interests based on pinned places
+        const pinnedPlaceIds = transformedAttractions
+          .filter(place => place.pinned)
+          .map(place => place.place_id);
+        setInterests(pinnedPlaceIds);
+
+        // Calculate and set map center based on actual location data
+        const newCenter = calculateMapCenter(transformedAttractions);
+        setMapCenter(newCenter);
+
+        // Add markers to map
+        transformedAttractions.forEach((p, i) => {
+          // Ensure the data structure matches what useMapMarkers expects
+          const placeWithGeometry = {
+            ...p,
+            geometry: { 
+              location: {
+                lat: p.latitude || 37.7749,
+                lng: p.longitude || -122.4194
+              }
+            }
+          };
+          addFromPlace(placeWithGeometry, i);
         });
-        setAttractions(unique);
+        
+        // fitToPlaces expects places with .location property
+        const placesForFitting = transformedAttractions.map(p => ({
+          ...p,
+          location: {
+            lat: p.latitude || 37.7749,
+            lng: p.longitude || -122.4194
+          }
+        }));
+        fitToPlaces(placesForFitting);
 
-        unique.forEach((p, i) =>
-          addFromPlace({ ...p, geometry: { location: p.location } }, i)
-        );
-        fitToPlaces(unique);
       } catch (e) {
         // Aborted requests should not be shown as error messages
         if (e.name !== "AbortError") setErr(e);
@@ -134,9 +166,8 @@ export default function PlanDetail() {
 
     run();
 
-    // Cleanup: cancel the request and stop polling
+    // Cleanup: cancel the request
     return () => {
-      stop();
       ac.abort();
     };
   }, [
@@ -152,14 +183,68 @@ export default function PlanDetail() {
     setSelectedAttraction(a);
     zoomMapToPlace(a);
   };
-  const attractionSelectedHandler = ({ place_id }) => {
-    let copy = interests.slice();
-    if (copy.includes(place_id)) {
-      copy = copy.filter((id) => id !== place_id);
+  const attractionSelectedHandler = async (attraction) => {
+    // Check current state from both interests array and attraction's pinned property
+    const isCurrentlyInInterests = interests.includes(attraction.place_id);
+    const isCurrentlyPinned = attraction.pinned || false;
+    
+    // Use the most reliable source of truth - check both states for consistency
+    const currentlySelected = isCurrentlyInInterests || isCurrentlyPinned;
+    const newPinnedStatus = !currentlySelected; // Toggle the current state
+
+    console.log('Toggle operation:', {
+      place: attraction.name,
+      isCurrentlyInInterests,
+      isCurrentlyPinned,
+      currentlySelected,
+      newPinnedStatus
+    });
+
+    // Store original state for potential revert
+    const originalInterests = [...interests];
+    const originalAttractions = attractions.map(attr => ({ ...attr }));
+
+    // Update frontend state IMMEDIATELY for instant visual feedback
+    let updatedInterests;
+    if (newPinnedStatus) {
+      // Add to interests (pin the place)
+      updatedInterests = [...interests, attraction.place_id];
     } else {
-      copy.push(place_id);
+      // Remove from interests (unpin the place)
+      updatedInterests = interests.filter(id => id !== attraction.place_id);
     }
-    setInterests(copy);
+    
+    setInterests(updatedInterests);
+
+    // Update the attraction's pinned status in the local state for immediate feedback
+    setAttractions(prevAttractions =>
+      prevAttractions.map(attr =>
+        attr.place_id === attraction.place_id
+          ? { ...attr, pinned: newPinnedStatus }
+          : attr
+      )
+    );
+
+    // Then make the API call in the background
+    try {
+      console.log('Calling updateInterest with:', {
+        itineraryPlaceId: attraction.itineraryPlaceId,
+        pinned: newPinnedStatus
+      });
+      await updateInterest(attraction.itineraryPlaceId, newPinnedStatus);
+      console.log('API call successful');
+    } catch (error) {
+      console.error('Failed to update interest:', error);
+      
+      // If API call fails, revert the frontend state to what it was before
+      setInterests(originalInterests);
+      
+      // Revert the attraction's pinned status to original state
+      setAttractions(originalAttractions);
+      
+      // TODO: Show user-friendly error message
+      alert('Failed to update interest. Please try again.');
+    }
   };
 
   const togglePlanDisplay = async () => {
@@ -186,7 +271,7 @@ export default function PlanDetail() {
             }}
           >
             <Typography variant="h6" fontWeight="bold">
-              Attractions({attractions.length})
+              Recommendations({attractions.length})
             </Typography>
             <Typography sx={{ ml: 4 }} variant="h6" fontWeight="bold">
               Places to visit ({interests.length})
@@ -232,7 +317,7 @@ export default function PlanDetail() {
           }}
         >
           <MapCanvas
-            center={DEFAULT_CENTER}
+            center={mapCenter}
             onLoad={onMapLoad}
             height={{ xs: "calc(100vh - 56px)", sm: "calc(100vh - 64px)" }}
           >

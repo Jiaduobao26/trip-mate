@@ -1,5 +1,5 @@
 import { Grid, Box, Typography, CircularProgress } from "@mui/material";
-import PlanCard from "./PlanCard";
+import PlanCardWithPhoto from "./PlanCardWithPhoto";
 
 export default function PlansList({ itineraries, loading, error }) {
   if (loading) {
@@ -34,7 +34,7 @@ export default function PlansList({ itineraries, loading, error }) {
     <Grid container spacing={3}>
       {itineraries.map((itinerary) => (
         <Grid item xs={12} sm={6} md={4} lg={3} key={itinerary.id}>
-          <PlanCard itinerary={itinerary} />
+          <PlanCardWithPhoto itinerary={itinerary} />
         </Grid>
       ))}
     </Grid>

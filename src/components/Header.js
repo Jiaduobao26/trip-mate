@@ -7,12 +7,13 @@ import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import UserProfile from "./UserProfile";
-import { signInWithGoogle, logout } from "../lib/auth";
+import LoginModal from "./auth/LoginModal";
 import { useAuth } from "../auth/AuthContext";
 
 const TITLE = "Travel Planner";
 export default function Header() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
 
   const { id } = useParams();
   const location = useLocation();
@@ -29,37 +30,48 @@ export default function Header() {
     }
   }, [location, id, searchParams]);
 
+  const handleSignInClick = () => {
+    setLoginModalOpen(true);
+  };
 
   return (
-    <AppBar position="fixed" color="transparent" elevation={0}>
-      <Toolbar>
-        <Box
-          component="img"
-          src={travelIcon}
-          alt="Logo"
-          sx={{ width: 28, height: 28, marginRight: 1, objectFit: 'cover' }}
-          onClick={() => navigate("/")}
-        />
-        <Typography variant="h3" sx={{ flexGrow: 1, fontWeight: 700 }}>
-          {title}
-        </Typography>
+    <>
+      <AppBar position="fixed" color="transparent" elevation={0}>
+        <Toolbar>
+          <Box
+            component="img"
+            src={travelIcon}
+            alt="Logo"
+            sx={{ width: 28, height: 28, marginRight: 1, objectFit: 'cover', cursor: 'pointer' }}
+            onClick={() => navigate("/")}
+          />
+          <Typography variant="h3" sx={{ flexGrow: 1, fontWeight: 700 }}>
+            {title}
+          </Typography>
 
-        {user ? (
-          <>
-            <Button color="inherit" component={Link} to="/plan" sx={{ mr: 8 }}>
-              Trips
+          {user ? (
+            <>
+              <Button color="inherit" component={Link} to="/plan" sx={{ mr: 8 }}>
+                Trips
+              </Button>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <UserProfile />
+                <Button color="inherit" onClick={logout}>Logout</Button>
+              </Box>
+            </>
+          ) : (
+            <Button color="inherit" onClick={handleSignInClick}>
+              Sign in
             </Button>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <UserProfile uid={user.uid} />
-              <Button color="inherit" onClick={logout}>Logout</Button>
-            </Box>
-          </>
-        ) : (
-          <Button color="inherit" onClick={signInWithGoogle}>
-            Sign in
-          </Button>
-        )}
-      </Toolbar>
-    </AppBar>
+          )}
+        </Toolbar>
+      </AppBar>
+
+      <LoginModal 
+        open={loginModalOpen} 
+        onClose={() => setLoginModalOpen(false)}
+        onSuccess={() => setLoginModalOpen(false)}
+      />
+    </>
   );
 }

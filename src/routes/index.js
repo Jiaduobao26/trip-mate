@@ -7,7 +7,6 @@ import MapsLayout from "./MapsLayout";
 // pages
 import Home from "../pages/Home";
 import ItineraryList from "../pages/ItineraryList";
-import ItineraryDetail from "../pages/ItineraryDetail";
 import PlanList from "../pages/PlanList";
 import PlanDetail from "../pages/PlanDetail";
 import Setup from "../pages/Setup";
@@ -66,15 +65,6 @@ export default function AppRouter() {
           element={
             <RequireAuth>
               <PlanList />
-            </RequireAuth>
-          }
-        />
-
-        <Route
-          path="itinerary/:id"
-          element={
-            <RequireAuth>
-              <ItineraryDetail />
             </RequireAuth>
           }
         />

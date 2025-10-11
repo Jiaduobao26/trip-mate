@@ -17,6 +17,29 @@ export default function PlanCard({ itinerary }) {
     navigate(`/plan/${itinerary.id}`);
   };
 
+  const formatTravelMode = (travelMode) => {
+    if (!travelMode) return null;
+    return travelMode.toLowerCase().replace('_', ' ');
+  };
+
+  const formatTravelPace = (travelPace) => {
+    if (!travelPace) return null;
+    return travelPace.toLowerCase().replace('_', ' ');
+  };
+
+  const getTravelPaceColor = (travelPace) => {
+    switch (travelPace?.toUpperCase()) {
+      case 'RELAXED':
+        return 'success';
+      case 'MODERATE':
+        return 'primary';
+      case 'PACKED':
+        return 'warning';
+      default:
+        return 'primary';
+    }
+  };
+
   const formatDateRange = (startDate, endDate) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
@@ -65,13 +88,24 @@ export default function PlanCard({ itinerary }) {
             </Typography>
           </Box>
           
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Chip 
-              label={itinerary.travelMode} 
-              size="small" 
-              variant="outlined"
-              sx={{ textTransform: 'capitalize' }}
-            />
+          <Box display="flex" flexWrap="wrap" gap={1} alignItems="center">
+            {itinerary.travelMode && (
+              <Chip 
+                label={formatTravelMode(itinerary.travelMode)} 
+                size="small" 
+                variant="outlined"
+                sx={{ textTransform: 'capitalize' }}
+              />
+            )}
+            {itinerary.travelPace && (
+              <Chip 
+                label={formatTravelPace(itinerary.travelPace)} 
+                size="small" 
+                variant="outlined"
+                color={getTravelPaceColor(itinerary.travelPace)}
+                sx={{ textTransform: 'capitalize' }}
+              />
+            )}
           </Box>
         </CardContent>
       </CardActionArea>
