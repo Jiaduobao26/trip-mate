@@ -11,14 +11,14 @@ import {
   getTripAttractions,
   getTrip,
   getTripPlan,
+  getItineraryById,
+  getItineraryRecommendations,
 } from "../../api";
 import { dedupPlaces } from "../../utils/map";
 import { markerIcon, blueMarkerIcon, redMarkerIcon } from "../../assets";
 import ItineraryTimeline from "../../components/ItineraryTimeline";
 
 const DEFAULT_CENTER = { lat: 37.7749, lng: -122.4194 };
-const POLL_MS = [1000, 1500, 2000, 3000, 5000, 8000]; // Backoff strategy (configurable)
-const MAX_POLL_TIME_MS = 60_000; // Max polling time: 60s (configurable)
 
 export default function PlanDetail() {
   const { id } = useParams();
@@ -50,45 +50,6 @@ export default function PlanDetail() {
     const ac = new AbortController();
     const { signal } = ac;
 
-    let stopped = false;
-    const stop = () => {
-      stopped = true;
-    };
-
-    async function sleep(ms) {
-      await new Promise((r) => setTimeout(r, ms));
-    }
-
-    async function pollUntilReady() {
-      const t0 = Date.now();
-      let attempt = 0;
-
-      while (!stopped && !signal.aborted) {
-        // Timeout safeguard
-        if (Date.now() - t0 > MAX_POLL_TIME_MS) {
-          throw new Error("Polling timed out");
-        }
-
-        // Tracking processing progress
-        const { data } = await getTripProcess(id, { signal });
-        const status = data?.status || "pending"; // 'processing' | 'ready' | 'error'
-
-        if (status === "ready") {
-          return data;
-        }
-        if (status === "error") {
-          throw new Error(data?.message || "Attractions generation failed");
-        }
-
-        // Retry after a short delay if not ready
-        const wait = POLL_MS[Math.min(attempt, POLL_MS.length - 1)];
-        attempt++;
-        await sleep(wait);
-      }
-      // Handle external stop or route change
-      throw new DOMException("aborted", "AbortError");
-    }
-
     async function run() {
       try {
         setLoading(true);
@@ -96,34 +57,43 @@ export default function PlanDetail() {
         setAttractions([]);
         clearMarkers();
 
-        // Retrieve basic information while running polling in parallel
-        const tripPromise = getTrip(id, { signal });
-
-        // Continue polling until the status becomes ready
-        await pollUntilReady();
-
-        // Once ready, retrieve the list
-        const [tripData, listData] = await Promise.all([
-          tripPromise,
-          getTripAttractions(id, { signal }),
+        // Fetch itinerary details and recommendations from backend
+        const [itineraryData, recommendationsData] = await Promise.all([
+          getItineraryById(id),
+          getItineraryRecommendations(id, 0, 50) // Get more recommendations
         ]);
 
-        const trip = tripData.data || {};
-        const list = listData.data || [];
-        setDestination(trip?.destination ?? null);
-        setInterests(trip?.interests ?? []);
-        trip?.destination && searchParams.set("destination", trip.destination);
-        setSearchParams(searchParams); // Modifies the URL in-place without triggering a full page reload
+        // Set basic trip info
+        setDestination(itineraryData?.destinationCity ?? null);
+        if (itineraryData?.destinationCity) {
+          searchParams.set("destination", itineraryData.destinationCity);
+          setSearchParams(searchParams);
+        }
 
-        const unique = dedupPlaces(list).map((value, index) => {
-          return { ...value, marker_id: index + 1 };
-        });
-        setAttractions(unique);
+        // Transform recommendations to match the expected attractions format
+        const recommendations = recommendationsData?.items || [];
+        const transformedAttractions = recommendations.map((place, index) => ({
+          ...place,
+          marker_id: index + 1,
+          place_id: place.id,
+          location: {
+            lat: place.latitude || 37.7749, // Fallback to SF coordinates
+            lng: place.longitude || -122.4194
+          },
+          // Map backend fields to expected format
+          name: place.name,
+          address: place.address,
+          categories: place.categories || [],
+        }));
 
-        unique.forEach((p, i) =>
+        setAttractions(transformedAttractions);
+
+        // Add markers to map
+        transformedAttractions.forEach((p, i) =>
           addFromPlace({ ...p, geometry: { location: p.location } }, i)
         );
-        fitToPlaces(unique);
+        fitToPlaces(transformedAttractions);
+
       } catch (e) {
         // Aborted requests should not be shown as error messages
         if (e.name !== "AbortError") setErr(e);
@@ -134,9 +104,8 @@ export default function PlanDetail() {
 
     run();
 
-    // Cleanup: cancel the request and stop polling
+    // Cleanup: cancel the request
     return () => {
-      stop();
       ac.abort();
     };
   }, [
@@ -186,7 +155,7 @@ export default function PlanDetail() {
             }}
           >
             <Typography variant="h6" fontWeight="bold">
-              Attractions({attractions.length})
+              Recommendations({attractions.length})
             </Typography>
             <Typography sx={{ ml: 4 }} variant="h6" fontWeight="bold">
               Places to visit ({interests.length})

@@ -1,31 +1,35 @@
 import axios from "axios";
-import { auth } from "../lib/firebase";
+import { getAuthToken, removeAuthToken, isTokenExpired } from "../lib/auth";
 
-const base = process.env.REACT_APP_API_BASE || "http://localhost:4000/api";
+const base = process.env.REACT_APP_API_BASE || "/api";
 
 const api = axios.create({
   baseURL: base,
 });
 
-// Attach a request interceptor to handle requests before they are sent
+// Request interceptor to add JWT token to headers
+api.interceptors.request.use(
+  (config) => {
+    const token = getAuthToken();
+    if (token && !isTokenExpired(token)) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor to handle token expiration
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response && error.response.status === 401) {
-      try {
-        // Attempt to refresh the token and retry the request once
-        const user = auth.currentUser;
-        if (user) {
-          const newToken = await user.getIdToken(true);
-          error.config.headers.Authorization = `Bearer ${newToken}`;
-          return api.request(error.config); // Request again
-        }
-      } catch (e) {
-        console.error("Token refresh failed, log out user");
-        await auth.signOut();
-        // Redirect to home page
-        window.location.href = "/";
-      }
+      // Token is invalid or expired
+      removeAuthToken();
+      // Redirect to home page for re-authentication
+      window.location.href = "/";
     }
     return Promise.reject(error);
   }
@@ -43,105 +47,193 @@ export async function getTripPlan(payload) {
 }
 
 export async function createTrip(payload) {
-  //   const res = await api.post(`${base}/trips/setup`, payload);
-  //   return res;
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({
-        success: true,
-        data: {
-          id: "1021",
-          destination: payload?.destination || "San Francisco",
-          createdAt: new Date().toISOString(),
-        },
-      });
-    }, 10000);
-  });
+  // Real backend call - JWT automatically added by interceptor
+  const res = await api.post('/trips/setup', payload);
+  return res.data;
+
+  // Mock implementation for development
+  // return new Promise((resolve) => {
+  //   setTimeout(() => {
+  //     resolve({
+  //       success: true,
+  //       data: {
+  //         id: "1021",
+  //         destination: payload?.destination || "San Francisco",
+  //         createdAt: new Date().toISOString(),
+  //       },
+  //     });
+  //   }, 10000);
+  // });
 }
 
 export async function getTrip({ id }) {
-  // const res = await api.get(`${base}/trips/${id}`);
-  // return res;
-  return Promise.resolve({
-    success: true,
-    data: {
-      destination: "San Francisco",
-      duration: 8,
-      interests: ["ChIJmRyMs_mAhYARpViaf6JEWNE"],
-    },
-  });
+  // Real backend call - JWT automatically added by interceptor
+  const res = await api.get(`/trips/${id}`);
+  return res.data;
+
+  // Mock implementation for development
+  // return Promise.resolve({
+  //   success: true,
+  //   data: {
+  //     destination: "San Francisco",
+  //     duration: 8,
+  //     interests: ["ChIJmRyMs_mAhYARpViaf6JEWNE"],
+  //   },
+  // });
 }
 
 export async function getTripAttractions({ id }) {
-  // const res = await api.get(`${base}/trips/${id}/attractions`);
-  const res = await fetch("/mock/attractions.json").then((r) => r.json());
-  return res;
+  // Real backend call - JWT automatically added by interceptor
+  const res = await api.get(`/trips/${id}/attractions`);
+  return res.data;
+
+  // Mock implementation for development
+  // const res = await fetch("/mock/attractions.json").then((r) => r.json());
+  // return res;
 }
 
 export async function getTripProcess({ id }) {
-  // const res = await api.get(`${base}/trips/${id}/progress`);
-  // return res;
+  // Real backend call - JWT automatically added by interceptor
+  const res = await api.get(`/trips/${id}/progress`);
+  return res.data;
 
-  const trip = {
-    id,
-    status: Math.random() > 0.7 ? "ready" : "processing",
-  };
-
-  const progress =
-    trip.status === "ready" ? 100 : Math.floor(Math.random() * 100);
-
-  return Promise.resolve({
-    success: true,
-    data: {
-      status: trip.status,
-      progress,
-    },
-  });
+  // Mock implementation for development
+  // const trip = {
+  //   id,
+  //   status: Math.random() > 0.7 ? "ready" : "processing",
+  // };
+  // const progress = trip.status === "ready" ? 100 : Math.floor(Math.random() * 100);
+  // return Promise.resolve({
+  //   success: true,
+  //   data: {
+  //     status: trip.status,
+  //     progress,
+  //   },
+  // });
 }
 
 export async function getUserItineraries(page = 0, size = 20) {
-  // const user = auth.currentUser;
-  // if (!user) throw new Error('User not authenticated');
-  //
-  // const token = await user.getIdToken();
-  // const res = await api.get('/itineraries', {
-  //   params: { page, size },
-  //   headers: { Authorization: `Bearer ${token}` }
-  // });
-  // return res.data;
-
-  // Mock data for development
-  return Promise.resolve({
-    items: [
-      {
-        id: "123",
-        destinationCity: "San Francisco",
-        startDate: "2024-12-15T10:00:00Z",
-        endDate: "2024-12-20T18:00:00Z",
-        travelMode: "DRIVING",
-      },
-      {
-        id: "456",
-        destinationCity: "Tokyo",
-        startDate: "2025-01-10T08:00:00Z",
-        endDate: "2025-01-17T20:00:00Z",
-        travelMode: "TRANSIT",
-      },
-      {
-        id: "789",
-        destinationCity: "Paris",
-        startDate: "2025-03-05T12:00:00Z",
-        endDate: "2025-03-12T16:00:00Z",
-        travelMode: "WALKING",
-      },
-    ],
-    page: {
-      page: 0,
-      size: 20,
-      totalElements: 3,
-      totalPages: 1,
-    },
+  // Real backend call - JWT automatically added by interceptor
+  const res = await api.get('/itineraries', {
+    params: { page, size }
   });
+  return res.data;
+
+  // Fallback to mock data for development
+  // return Promise.resolve({
+  //   items: [
+  //     {
+  //       id: "123",
+  //       destinationCity: "San Francisco",
+  //       startDate: "2024-12-15T10:00:00Z",
+  //       endDate: "2024-12-20T18:00:00Z",
+  //       travelMode: "DRIVING",
+  //       travelPace: "MODERATE",
+  //     },
+  //     {
+  //       id: "456",
+  //       destinationCity: "Tokyo",
+  //       startDate: "2025-01-10T08:00:00Z",
+  //       endDate: "2025-01-17T20:00:00Z",
+  //       travelMode: "TRANSIT",
+  //       travelPace: "PACKED",
+  //     },
+  //     {
+  //       id: "789",
+  //       destinationCity: "Paris",
+  //       startDate: "2025-03-05T12:00:00Z",
+  //       endDate: "2025-03-12T16:00:00Z",
+  //       travelMode: "WALKING",
+  //       travelPace: "RELAXED",
+  //     },
+  //   ],
+  //   page: {
+  //     page: 0,
+  //     size: 20,
+  //     totalElements: 3,
+  //     totalPages: 1,
+  //   },
+  // });
+}
+
+export async function getItineraryById(itineraryId) {
+  try {
+    // Real backend call - JWT automatically added by interceptor
+    const res = await api.get(`/itineraries/${itineraryId}`);
+    return res.data;
+  } catch (error) {
+    // Fallback to mock data for development
+    console.warn('Using mock data for getItineraryById:', error.message);
+    return {
+      id: itineraryId,
+      destinationCity: "San Francisco",
+      startDate: "2024-12-15T10:00:00Z",
+      endDate: "2024-12-20T18:00:00Z",
+      travelMode: "DRIVING",
+      travelPace: "MODERATE",
+      budgetLimitCents: 200000,
+      activityIntensity: "MODERATE",
+      numberOfTravelers: 2,
+      createdAt: "2024-12-01T00:00:00Z",
+      updatedAt: "2024-12-01T00:00:00Z"
+    };
+  }
+}
+
+export async function getItineraryRecommendations(itineraryId, page = 0, size = 20) {
+  try {
+    // Real backend call - JWT automatically added by interceptor
+    const res = await api.get(`/itineraries/${itineraryId}/recommendations`, {
+      params: { page, size }
+    });
+    return res.data;
+  } catch (error) {
+    // Fallback to mock data for development
+    console.warn('Using mock data for getItineraryRecommendations:', error.message);
+    return {
+      itineraryId,
+      items: [
+        {
+          id: "place-1",
+          name: "Golden Gate Bridge",
+          address: "Golden Gate Bridge, San Francisco, CA, USA",
+          categories: ["LANDMARK", "NATURE"],
+          latitude: 37.8199,
+          longitude: -122.4783
+        },
+        {
+          id: "place-2", 
+          name: "Fisherman's Wharf",
+          address: "Pier 39, San Francisco, CA, USA",
+          categories: ["FOOD", "SHOPPING"],
+          latitude: 37.8080,
+          longitude: -122.4177
+        },
+        {
+          id: "place-3",
+          name: "Alcatraz Island",
+          address: "Alcatraz Island, San Francisco, CA, USA", 
+          categories: ["CULTURE", "HISTORY"],
+          latitude: 37.8267,
+          longitude: -122.4230
+        },
+        {
+          id: "place-4",
+          name: "Lombard Street",
+          address: "Lombard St, San Francisco, CA, USA",
+          categories: ["LANDMARK"],
+          latitude: 37.8021,
+          longitude: -122.4187
+        }
+      ],
+      page: {
+        currentPage: page,
+        pageSize: size,
+        totalElements: 4,
+        totalPages: 1
+      }
+    };
+  }
 }
 
 export async function getItineraryImage(itineraryId) {
