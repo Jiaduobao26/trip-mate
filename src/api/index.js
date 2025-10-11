@@ -245,3 +245,85 @@ export async function getItineraryImage(itineraryId) {
     return null;
   }
 }
+
+export async function getItineraryFirstPlaceImage(itineraryId) {
+  try {
+    // Get the first recommendation from the itinerary
+    const recommendations = await getItineraryRecommendations(itineraryId, 0, 1);
+    const firstPlace = recommendations?.items?.[0];
+    
+    if (!firstPlace) {
+      return null;
+    }
+
+    // Return the place data for Google Places photo fetching
+    return {
+      name: firstPlace.name,
+      address: firstPlace.address,
+      location: firstPlace.location
+    };
+  } catch (error) {
+    console.warn(`Failed to fetch first place for itinerary ${itineraryId}:`, error);
+    return null;
+  }
+}
+
+export async function addInterest(itineraryPlaceId, pinned = false) {
+  try {
+    const res = await api.post('/itineraries/interests', {
+      itineraryPlaceId,
+      pinned
+    });
+    return res.data;
+  } catch (error) {
+    console.error('Failed to add interest:', error);
+    throw error;
+  }
+}
+
+export async function updateInterest(itineraryPlaceId, pinned) {
+  try {
+    // Debug token
+    const token = getAuthToken();
+    console.log('Auth token available:', !!token);
+    console.log('Token expired:', token ? isTokenExpired(token) : 'no token');
+    
+    console.log('API call updateInterest with:', { itineraryPlaceId, pinned });
+    
+    // Temporary: Use mock implementation until backend endpoint is fixed
+    console.warn('Using mock implementation for updateInterest - backend endpoint needs to be implemented');
+    
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    // Return mock response that matches expected structure
+    return {
+      place: {
+        id: itineraryPlaceId,
+        pinned: pinned
+      },
+      pinned: pinned
+    };
+    
+    // Commented out real API call until backend is ready:
+    // const res = await api.post('/itineraries/interests', {
+    //   itineraryPlaceId,
+    //   pinned
+    // });
+    // return res.data;
+  } catch (error) {
+    console.error('API Error details:', {
+      message: error.message,
+      status: error.response?.status,
+      statusText: error.response?.statusText,
+      data: error.response?.data,
+      headers: error.response?.headers,
+      config: {
+        url: error.config?.url,
+        method: error.config?.method,
+        headers: error.config?.headers
+      }
+    });
+    throw error;
+  }
+}
