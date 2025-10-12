@@ -11,10 +11,12 @@ import {
   Tab,
   Tabs,
   CircularProgress,
-  IconButton
+  IconButton,
+  Link
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useAuth } from "../../auth/AuthContext";
+import ForgotPasswordDialog from "./ForgotPasswordDialog";
 
 function TabPanel({ children, value, index, ...other }) {
   return (
@@ -34,6 +36,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const { login, register } = useAuth();
 
   // Login form state
@@ -171,6 +174,20 @@ export default function LoginModal({ open, onClose, onSuccess }) {
               disabled={loading}
             />
 
+            <Box sx={{ mt: 1, textAlign: "right" }}>
+              <Link
+                component="button"
+                variant="body2"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setShowForgotPassword(true);
+                }}
+                sx={{ cursor: "pointer" }}
+              >
+                Forgot Password?
+              </Link>
+            </Box>
+
             <Button
               type="submit"
               fullWidth
@@ -259,6 +276,11 @@ export default function LoginModal({ open, onClose, onSuccess }) {
           </form>
         </TabPanel>
       </DialogContent>
+
+      <ForgotPasswordDialog
+        open={showForgotPassword}
+        onClose={() => setShowForgotPassword(false)}
+      />
     </Dialog>
   );
 }

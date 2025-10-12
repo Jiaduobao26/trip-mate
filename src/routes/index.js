@@ -10,6 +10,7 @@ import ItineraryList from "../pages/ItineraryList";
 import PlanList from "../pages/PlanList";
 import PlanDetail from "../pages/PlanDetail";
 import Setup from "../pages/Setup";
+import ResetPassword from "../pages/ResetPassword";
 
 
 function RequireAuth({ children }) {
@@ -68,6 +69,8 @@ export default function AppRouter() {
             </RequireAuth>
           }
         />
+
+        <Route path="reset-password" element={<ResetPassword />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
