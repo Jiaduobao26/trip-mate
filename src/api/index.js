@@ -268,10 +268,10 @@ export async function getItineraryFirstPlaceImage(itineraryId) {
   }
 }
 
-export async function addInterest(itineraryPlaceId, pinned = false) {
+export async function addInterest(itineraryId, placeId, pinned = false) {
   try {
-    const res = await api.post('/itineraries/interests', {
-      itineraryPlaceId,
+    const res = await api.post(`/itineraries/${itineraryId}/interests`, {
+      placeId,
       pinned
     });
     return res.data;
@@ -281,36 +281,30 @@ export async function addInterest(itineraryPlaceId, pinned = false) {
   }
 }
 
-export async function updateInterest(itineraryPlaceId, pinned) {
+export async function planItinerary(itineraryId, planRequest = {}) {
+  try {
+    const res = await api.post(`/itineraries/${itineraryId}/plan`, planRequest);
+    return res.data;
+  } catch (error) {
+    console.error('Failed to plan itinerary:', error);
+    throw error;
+  }
+}
+
+export async function updateInterest(itineraryId, placeId, pinned) {
   try {
     // Debug token
     const token = getAuthToken();
     console.log('Auth token available:', !!token);
     console.log('Token expired:', token ? isTokenExpired(token) : 'no token');
     
-    console.log('API call updateInterest with:', { itineraryPlaceId, pinned });
+    console.log('API call updateInterest with:', { itineraryId, placeId, pinned });
     
-    // Temporary: Use mock implementation until backend endpoint is fixed
-    console.warn('Using mock implementation for updateInterest - backend endpoint needs to be implemented');
-    
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    // Return mock response that matches expected structure
-    return {
-      place: {
-        id: itineraryPlaceId,
-        pinned: pinned
-      },
-      pinned: pinned
-    };
-    
-    // Commented out real API call until backend is ready:
-    // const res = await api.post('/itineraries/interests', {
-    //   itineraryPlaceId,
-    //   pinned
-    // });
-    // return res.data;
+    const res = await api.post(`/itineraries/${itineraryId}/interests`, {
+      placeId,
+      pinned
+    });
+    return res.data;
   } catch (error) {
     console.error('API Error details:', {
       message: error.message,

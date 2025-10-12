@@ -14,6 +14,7 @@ import {
   getItineraryById,
   getItineraryRecommendations,
   updateInterest,
+  planItinerary,
 } from "../../api";
 import { dedupPlaces } from "../../utils/map";
 import { markerIcon, blueMarkerIcon, redMarkerIcon } from "../../assets";
@@ -228,10 +229,11 @@ export default function PlanDetail() {
     // Then make the API call in the background
     try {
       console.log('Calling updateInterest with:', {
-        itineraryPlaceId: attraction.itineraryPlaceId,
+        itineraryId: id, // Pass the itinerary ID from URL params
+        placeId: attraction.place_id, // Pass the place ID (not itineraryPlaceId)
         pinned: newPinnedStatus
       });
-      await updateInterest(attraction.itineraryPlaceId, newPinnedStatus);
+      await updateInterest(id, attraction.place_id, newPinnedStatus);
       console.log('API call successful');
     } catch (error) {
       console.error('Failed to update interest:', error);
@@ -249,7 +251,40 @@ export default function PlanDetail() {
 
   const togglePlanDisplay = async () => {
     if (!displayPlan) {
-      setPlan(await getTripPlan(/* TODO: Request payload goes here */));
+      try {
+        setLoading(true);
+        
+        // Build the plan request based on current interests
+        // According to OpenAPI spec, if interestPlaceIds is omitted, it uses all current interests
+        const planRequest = {
+          // Optional: include specific place IDs if needed
+          // interestPlaceIds: interests,
+          
+          // Optional: override dates if needed
+          // startDate: "2025-10-01T15:00:00+08:00",
+          // endDate: "2025-10-05T20:00:00+08:00",
+          
+          // Optional planning preferences
+          travelMode: "DRIVING", // Default, could be made configurable
+          dailyStart: "09:00",
+          dailyEnd: "20:00",
+          avoidCrowds: false,
+          minimizeTransfers: false,
+          balanceCategories: true
+        };
+        
+        console.log('Calling planItinerary with:', { itineraryId: id, planRequest });
+        const planData = await planItinerary(id, planRequest);
+        setPlan(planData);
+        console.log('Plan generated successfully:', planData);
+      } catch (error) {
+        console.error('Failed to generate plan:', error);
+        setErr(error);
+        // Don't switch to plan view if the API call failed
+        return;
+      } finally {
+        setLoading(false);
+      }
     }
     setDisplayPlan((prev) => !prev);
   };
@@ -283,7 +318,7 @@ export default function PlanDetail() {
               onClick={togglePlanDisplay}
               disabled={loading}
             >
-              {displayPlan ? "Back" : "Generate Itinerary"}
+              {displayPlan ? "Back" : "Generate Plan"}
             </Button>
           </Box>
           <Box
@@ -296,6 +331,13 @@ export default function PlanDetail() {
               },
             }}
           >
+            {err && (
+              <Box sx={{ mb: 2, p: 2, bgcolor: "error.light", borderRadius: 1 }}>
+                <Typography color="error" variant="body2">
+                  Error: {err.message || 'Failed to load data'}
+                </Typography>
+              </Box>
+            )}
             {!displayPlan && (
               <AttractionsList
                 attractions={attractions}
@@ -305,7 +347,12 @@ export default function PlanDetail() {
                 onSelected={attractionSelectedHandler}
               />
             )}
-            {displayPlan && <ItineraryTimeline response={plan} />}
+            {displayPlan && plan && <ItineraryTimeline response={plan} />}
+            {displayPlan && !plan && loading && (
+              <Box sx={{ p: 4, textAlign: 'center' }}>
+                <Typography>Generating your personalized itinerary...</Typography>
+              </Box>
+            )}
           </Box>
         </Box>
 

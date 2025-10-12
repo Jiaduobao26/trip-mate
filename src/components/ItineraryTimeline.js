@@ -78,11 +78,12 @@ export default function ItineraryTimeline({ response, alternate = true }) {
                 .slice()
                 .sort((a, b) => a.order - b.order)
                 .map((stop, idx, arr) => {
-                  const closed = closureMap.get(`${day.date}::${stop.place}`);
+                  const placeName = stop.place?.name || stop.place;
+                  const closed = closureMap.get(`${day.date}::${placeName}`);
                   const isLast = idx === arr.length - 1;
                   return (
                     <TimelineItem
-                      key={`${day.date}-${stop.order}-${stop.place}`}
+                      key={`${day.date}-${stop.order}-${placeName}`}
                     >
                       <TimelineOppositeContent sx={{ flex: 0.25 }}>
                         <Stack
@@ -112,7 +113,7 @@ export default function ItineraryTimeline({ response, alternate = true }) {
                         <Paper variant="outlined" sx={{ p: 1.5 }}>
                           <Stack spacing={0.75}>
                             <Typography variant="subtitle1" fontWeight={600}>
-                              {stop.order}. {stop.place}
+                              {stop.order}. {placeName}
                             </Typography>
                             {stop.note && (
                               <Typography
