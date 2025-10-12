@@ -347,7 +347,7 @@ export default function PlanDetail() {
                 onSelected={attractionSelectedHandler}
               />
             )}
-            {displayPlan && plan && <ItineraryTimeline response={plan} />}
+            {displayPlan && plan && <ItineraryTimeline response={plan} destination={destination} />}
             {displayPlan && !plan && loading && (
               <Box sx={{ p: 4, textAlign: 'center' }}>
                 <Typography>Generating your personalized itinerary...</Typography>
