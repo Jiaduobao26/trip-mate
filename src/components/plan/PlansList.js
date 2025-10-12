@@ -33,7 +33,15 @@ export default function PlansList({ itineraries, loading, error }) {
   return (
     <Grid container spacing={3}>
       {itineraries.map((itinerary) => (
-        <Grid item xs={12} sm={6} md={4} lg={3} key={itinerary.id}>
+        <Grid 
+          item 
+          xs={12}      // 1 card per row on extra small screens (mobile portrait)
+          sm={6}       // 2 cards per row on small screens (mobile landscape/small tablet)
+          md={6}       // 2 cards per row on medium screens (tablet portrait)
+          lg={3}       // 4 cards per row on large screens (desktop)
+          xl={3}       // 4 cards per row on extra large screens (large desktop)
+          key={itinerary.id}
+        >
           <PlanCardWithPhoto itinerary={itinerary} />
         </Grid>
       ))}
