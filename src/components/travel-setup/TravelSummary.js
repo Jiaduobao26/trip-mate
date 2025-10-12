@@ -89,7 +89,7 @@ function TravelSummary({
         </Grid>
         <Grid item>
           <Typography variant="body1" fontWeight="bold">
-            {budgetOptions.find(({ id }) => id === budget)?.label || ''}
+            {budgetOptions.find(({ value }) => value == budget)?.label || ''}
           </Typography>
         </Grid>
       </Grid>

@@ -24,7 +24,7 @@ function TravelBudget({ onPrev, onNext, budget, onChange }) {
         {budgetOptions.map((option) => (
           <FormControlLabel
             key={option.id}
-            value={option.id}
+            value={option.value}
             control={<Radio />}
             label={renderLabel(option)}
           />

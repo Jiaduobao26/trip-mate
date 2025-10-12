@@ -1,10 +1,10 @@
 // budget options
 export const budgetOptions = [
-  { id: '1', value: 'Any', label: 'Flexible budget', icon: '' },
-  { id: '2', value: 'Budget', label: 'Budget-friendly', icon: '💰' },
-  { id: '3', value: 'Moderate', label: 'Moderate pricing', icon: '💰💰' },
-  { id: '4', value: 'Upscale', label: 'Upscale / Premium', icon: '💰💰💰' },
-  { id: '5', value: 'Luxury', label: 'Luxury experience', icon: '💰💰💰💰' }
+  { id: '1', value: 200, label: 'Flexible budget', icon: '' },
+  { id: '2', value: 75, label: 'Budget-friendly', icon: '💰' },
+  { id: '3', value: 150, label: 'Moderate pricing', icon: '💰💰' },
+  { id: '4', value: 300, label: 'Upscale / Premium', icon: '💰💰💰' },
+  { id: '5', value: 600, label: 'Luxury experience', icon: '💰💰💰💰' },
 ];
 // travel style options
 export const travelStyles = [

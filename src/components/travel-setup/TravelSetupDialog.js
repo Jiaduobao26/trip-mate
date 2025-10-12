@@ -27,6 +27,22 @@ const calculateDaysDifference = (start, end) => {
   const diffTime = end.getTime() - start.getTime() + 1; // include the end date
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 };
+function formatDateWithFixedTime(date, fixedTime = "09:00:00") {
+  // get timezone offset in minutes
+  const tzOffsetMin = -date.getTimezoneOffset();
+  const sign = tzOffsetMin >= 0 ? '+' : '-';
+  const pad = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  const hoursOffset = pad(tzOffsetMin / 60);
+  const minutesOffset = pad(tzOffsetMin % 60);
+
+  // get date components
+  const year = date.getFullYear();
+  const month = pad(date.getMonth() + 1);
+  const day = pad(date.getDate());
+
+  return `${year}-${month}-${day}T${fixedTime}${sign}${hoursOffset}:${minutesOffset}`;
+}
+
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return (
@@ -47,7 +63,7 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
   const [pets, setPets] = useState(0);
-  const [budget, setBudget] = useState('1');
+  const [budget, setBudget] = useState('200');
   const [preferences, setPreferences] = useState({
     travelStyle: [],
     transportation: [],
@@ -82,40 +98,50 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
     }
     // json payload
     const payload = {
-      destination: destination.name, // "San Mateo, California"
-      place_id: destination.place_id, // "dasae3"
-      startDate: startDate.toISOString().split('T')[0], // YYYY-MM-DD format
-      endDate: endDate.toISOString().split('T')[0],
-      travelers: {
-        adults,
-        children,
-        infants,
-        pets,
-      },
-      budget: +budget,
-      preferences: {
-        travelStyle: preferences?.travelStyle.map(o => o.label) || [],
-        transportation: preferences?.transportation.map(o => o.label) || [],
-        dietaryRestrictions: dietaryRestrictions.map(o => o.label) || [],
-        mustSeePlaces: mustSee || '',   // string
-      },
+      destinationCity: destination.name, // "San Mateo, California"
+      // place_id: destination.place_id, // "dasae3"
+      // startDate: startDate.toISOString().split('T')[0], // YYYY-MM-DD format
+      // endDate: endDate.toISOString().split('T')[0],
+      startDate: formatDateWithFixedTime(startDate, "06:00:00"),
+      endDate: formatDateWithFixedTime(endDate, "23:59:59"),
+      // travelers: {
+      //   adults,
+      //   children,
+      //   infants,
+      //   pets,
+      // },
+      // budget: +budget,
+      budgetLimitCents: (+budget) * duration * (adults + children), // total budget for the trip
+      // preferences: {
+      //   travelStyle: preferences?.travelStyle.map(o => o.label) || [],
+      //   transportation: preferences?.transportation.map(o => o.label) || [],
+      //   dietaryRestrictions: dietaryRestrictions.map(o => o.label) || [],
+      //   mustSeePlaces: mustSee || '',   // string
+      // },
+      numberOfTravelers: adults + children,
+      travelPace: 2, // 0: Relaxed, 1: Moderate, 2: Active
+      hasChildren: children > 0 || infants > 0,
+      hasElderly: false, // TODO: ask user?
     };
-
     try {
       setSubmitting(true);
       const res = await createTrip(payload);
       // parent component may want to do something with the result
-      if (res?.success && typeof onConfirm === 'function') {
-        onConfirm(res.data, payload);
+      // if (res?.success && typeof onConfirm === 'function') {
+
+      if (res.itineraryId) {
+        setTimeout(() => {
+          onConfirm({ id: res.itineraryId }, payload);
+        }, 10000);
       }
-
-
     } catch (err) {
       console.error('[designTrip] error:', err);
       const msg = err?.response?.data?.message || 'Failed to design the trip. Please try again.';
       alert(msg);
     } finally {
-      setSubmitting(false);
+      setTimeout(() => {
+        setSubmitting(false);
+      }, 10000);
     }
   };
 

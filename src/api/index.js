@@ -48,7 +48,7 @@ export async function getTripPlan(payload) {
 
 export async function createTrip(payload) {
   // Real backend call - JWT automatically added by interceptor
-  const res = await api.post('/trips/setup', payload);
+  const res = await api.post('/itineraries', payload);
   return res.data;
 
   // Mock implementation for development
@@ -202,7 +202,7 @@ export async function getItineraryRecommendations(itineraryId, page = 0, size = 
           longitude: -122.4783
         },
         {
-          id: "place-2", 
+          id: "place-2",
           name: "Fisherman's Wharf",
           address: "Pier 39, San Francisco, CA, USA",
           categories: ["FOOD", "SHOPPING"],
@@ -212,7 +212,7 @@ export async function getItineraryRecommendations(itineraryId, page = 0, size = 
         {
           id: "place-3",
           name: "Alcatraz Island",
-          address: "Alcatraz Island, San Francisco, CA, USA", 
+          address: "Alcatraz Island, San Francisco, CA, USA",
           categories: ["CULTURE", "HISTORY"],
           latitude: 37.8267,
           longitude: -122.4230
@@ -251,7 +251,7 @@ export async function getItineraryFirstPlaceImage(itineraryId) {
     // Get the first recommendation from the itinerary
     const recommendations = await getItineraryRecommendations(itineraryId, 0, 1);
     const firstPlace = recommendations?.items?.[0];
-    
+
     if (!firstPlace) {
       return null;
     }
@@ -297,9 +297,9 @@ export async function updateInterest(itineraryId, placeId, pinned) {
     const token = getAuthToken();
     console.log('Auth token available:', !!token);
     console.log('Token expired:', token ? isTokenExpired(token) : 'no token');
-    
+
     console.log('API call updateInterest with:', { itineraryId, placeId, pinned });
-    
+
     const res = await api.post(`/itineraries/${itineraryId}/interests`, {
       placeId,
       pinned
