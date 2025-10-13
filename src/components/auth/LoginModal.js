@@ -177,6 +177,7 @@ export default function LoginModal({ open, onClose, onSuccess }) {
             <Box sx={{ mt: 1, textAlign: "right" }}>
               <Link
                 component="button"
+                type="button"
                 variant="body2"
                 onClick={(e) => {
                   e.preventDefault();

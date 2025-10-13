@@ -51,6 +51,9 @@ export default function Header() {
 
           {user ? (
             <>
+              <Button color="inherit" component={Link} to="/setup" sx={{ mr: 2 }}>
+                Create a Trip
+              </Button>
               <Button color="inherit" component={Link} to="/plan" sx={{ mr: 8 }}>
                 Trips
               </Button>
