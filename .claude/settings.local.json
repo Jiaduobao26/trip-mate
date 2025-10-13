@@ -4,7 +4,10 @@
       "Bash(npm start)",
       "Bash(npm run build:*)",
       "Bash(npx eslint:*)",
-      "Bash(lsof:*)"
+      "Bash(lsof:*)",
+      "Bash(test -f build/_redirects)",
+      "Bash(cat:*)",
+      "Bash(unzip:*)"
     ],
     "deny": [],
     "ask": []
