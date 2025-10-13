@@ -5,10 +5,12 @@ function Treavelers({
   adults = 1,
   children = 0,
   infants = 0,
+  elderly = 0,
   pets = 0,
   onAdultsChange,
   onChildrenChange,
   onInfantsChange,
+  onElderlyChange,
   onPetsChange,
   onNext,
   onPrev
@@ -37,6 +39,13 @@ function Treavelers({
             <Typography variant="body2" color="text.secondary">Under 2</Typography>
           </Box>
           <Counter label="Infants" value={infants} onChange={onInfantsChange} min={0} max={16} />
+        </Box>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5 }}>
+          <Box>
+            <Typography variant="body1">Elderly</Typography>
+            <Typography variant="body2" color="text.secondary">Ages 65+</Typography>
+          </Box>
+          <Counter label="Elderly" value={elderly} onChange={onElderlyChange} min={0} max={16} />
         </Box>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Box>

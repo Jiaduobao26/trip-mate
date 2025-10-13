@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getAuthToken, removeAuthToken, isTokenExpired } from "../lib/auth";
+import { budgetOptions } from "../components/travel-setup/travelSetupOptions";
 
 const base = process.env.REACT_APP_API_BASE || "/api";
 
@@ -84,16 +85,41 @@ export async function createTrip(payload) {
       }
     }
     
-    // Transform frontend payload to match the working Postman example exactly
+    // Calculate budget: per-person daily rate × travelers × days
+    const numberOfTravelers = payload.travelers.adults + payload.travelers.children + payload.travelers.infants + (payload.travelers.elderly || 0);
+    const days = Math.max(1, Math.ceil((new Date(payload.endDate) - new Date(payload.startDate)) / (1000 * 60 * 60 * 24)));
+
+    const budgetOption = budgetOptions.find(opt => opt.id === payload.budget);
+    const dailyRateCents = budgetOption?.dailyRateCents;
+    const budgetLimitCents = dailyRateCents ? dailyRateCents * numberOfTravelers * days : null;
+
+    console.log('Budget calculation:', {
+      budgetTier: payload.budget,
+      dailyRateCents,
+      numberOfTravelers,
+      days,
+      totalBudgetCents: budgetLimitCents,
+      totalBudgetUSD: budgetLimitCents ? `$${(budgetLimitCents / 100).toFixed(2)}` : 'No limit'
+    });
+
+    // Transform frontend payload to match backend CreateItineraryRequest model
     const backendPayload = {
       destinationCity: payload.destination,
-      startDate: `${payload.startDate}T07:00:00+02:00`, // Match Postman format exactly
-      endDate: `${payload.endDate}T22:00:00+02:00`,     // Match Postman format exactly
-      budgetLimitCents: payload.budget * 100000, // Convert budget level to cents
-      travelPace: "PACKED" // Use the same value as Postman example
+      startDate: `${payload.startDate}T07:00:00+02:00`,
+      endDate: `${payload.endDate}T22:00:00+02:00`,
+      travelMode: payload.preferences.transportation || null, // DRIVING/TRANSIT/WALKING/BICYCLING
+      budgetLimitCents: budgetLimitCents,
+      travelPace: "MODERATE", // Default value
+      activityIntensity: "MODERATE", // Default value
+      preferredCategories: payload.preferences.travelStyle || [], // Array of AttractionCategory enums
+      numberOfTravelers: numberOfTravelers,
+      hasChildren: payload.travelers.children > 0,
+      hasElderly: (payload.travelers.elderly || 0) > 0,
+      preferPopularAttractions: false, // Not collected in UI
+      additionalPreferences: payload.preferences.mustSeePlaces || null
     };
     
-    console.log('createTrip - Simplified payload (matching Postman):', backendPayload);
+    console.log('createTrip - Backend payload (matching CreateItineraryRequest):', backendPayload);
     
     // Use the correct endpoint from OpenAPI spec with explicit Content-Type
     const res = await api.post('/itineraries', backendPayload, {
@@ -101,41 +127,8 @@ export async function createTrip(payload) {
         'Content-Type': 'application/json'
       }
     });
-    
+
     console.log('createTrip - Itinerary created successfully:', res.data);
-    
-    // Automatically fetch recommendations for the newly created itinerary
-    const itineraryId = res.data.itineraryId;
-    console.log('createTrip - Fetching recommendations for itinerary:', itineraryId);
-    
-    try {
-      // Add a small delay to allow backend to process the itinerary
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      const recommendationsRes = await api.get(`/itineraries/${itineraryId}/recommendations`);
-      console.log('createTrip - Recommendations fetched successfully:', recommendationsRes.data);
-      
-      // If no recommendations were generated, try again after a longer delay
-      if (!recommendationsRes.data?.items || recommendationsRes.data.items.length === 0) {
-        console.log('createTrip - No recommendations found, retrying after 5 seconds...');
-        await new Promise(resolve => setTimeout(resolve, 5000));
-        
-        const retryRes = await api.get(`/itineraries/${itineraryId}/recommendations`);
-        console.log('createTrip - Retry recommendations fetch result:', retryRes.data);
-      }
-    } catch (recommendationsError) {
-      console.warn('createTrip - Failed to fetch recommendations, but itinerary was created:', recommendationsError);
-      
-      // Try one more time after a delay
-      try {
-        console.log('createTrip - Final retry for recommendations after error...');
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        const finalRetryRes = await api.get(`/itineraries/${itineraryId}/recommendations`);
-        console.log('createTrip - Final retry successful:', finalRetryRes.data);
-      } catch (finalError) {
-        console.warn('createTrip - All recommendation attempts failed:', finalError);
-      }
-    }
     
     // Transform backend response to match frontend expectations
     return {
@@ -397,6 +390,28 @@ export async function planItinerary(itineraryId, planRequest = {}) {
     return res.data;
   } catch (error) {
     console.error('Failed to plan itinerary:', error);
+    throw error;
+  }
+}
+
+export async function getPlanHistory(itineraryId) {
+  try {
+    // Real backend call - JWT automatically added by interceptor
+    const res = await api.get(`/itineraries/${itineraryId}/plans`);
+    return res.data;
+  } catch (error) {
+    console.error('Failed to fetch plan history:', error);
+    throw error;
+  }
+}
+
+export async function getActivePlan(itineraryId) {
+  try {
+    // Real backend call - JWT automatically added by interceptor
+    const res = await api.get(`/itineraries/${itineraryId}/plan`);
+    return res.data;
+  } catch (error) {
+    console.error('Failed to fetch active plan:', error);
     throw error;
   }
 }

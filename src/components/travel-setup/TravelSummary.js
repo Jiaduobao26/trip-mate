@@ -1,5 +1,5 @@
 import { Alert, Typography, Grid } from '@mui/material';
-import { budgetOptions } from './travelSetupOptions';
+import { budgetOptions, transportationOptions, travelPaceOptions } from './travelSetupOptions';
 
 // format date
 const formatDate = (date) => {
@@ -106,7 +106,15 @@ function TravelSummary({
           Transportation
         </Typography>
         <Typography variant="body2">
-          {preferences.transportation && preferences.transportation.length > 0 ? preferences.transportation.map(i => i.label).join(', ') : ' - '}
+          {preferences.transportation ? transportationOptions.find(opt => opt.id === preferences.transportation)?.label || '-' : ' - '}
+        </Typography>
+      </Grid>
+      <Grid item size={12}>
+        <Typography variant="body2" color="text.secondary">
+          Travel Pace
+        </Typography>
+        <Typography variant="body2">
+          {preferences.travelPace ? travelPaceOptions.find(opt => opt.id === preferences.travelPace)?.label || '-' : ' - '}
         </Typography>
       </Grid>
       <Grid item size={12}>

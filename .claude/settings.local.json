@@ -7,7 +7,8 @@
       "Bash(lsof:*)",
       "Bash(test -f build/_redirects)",
       "Bash(cat:*)",
-      "Bash(unzip:*)"
+      "Bash(unzip:*)",
+      "Read(//Users/carrick/IdeaProjects/AITripPlanner/**)"
     ],
     "deny": [],
     "ask": []

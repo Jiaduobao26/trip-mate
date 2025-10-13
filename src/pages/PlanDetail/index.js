@@ -1,7 +1,18 @@
 import { useRef, useState, useEffect } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
-import { Box, Typography, Button } from "@mui/material";
+import {
+  Box,
+  Typography,
+  Button,
+  CircularProgress,
+  ButtonGroup,
+  Menu,
+  MenuItem,
+  Badge
+} from "@mui/material";
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
+import HistoryIcon from '@mui/icons-material/History';
 import PageContainer from "../../layouts/PageContainer";
 import AttractionsList from "../../components/attraction/AttractionsList";
 import { MapCanvas, MapPlacePopup, PlaceMarker } from "../../components/maps";
@@ -15,10 +26,12 @@ import {
   getItineraryRecommendations,
   updateInterest,
   planItinerary,
+  getPlanHistory,
 } from "../../api";
 import { dedupPlaces } from "../../utils/map";
 import { markerIcon, blueMarkerIcon, redMarkerIcon } from "../../assets";
 import ItineraryTimeline from "../../components/ItineraryTimeline";
+import PlanHistoryDrawer from "../../components/PlanHistoryDrawer";
 
 const DEFAULT_CENTER = { lat: 37.7749, lng: -122.4194 };
 
@@ -35,6 +48,16 @@ export default function PlanDetail() {
   const [displayPlan, setDisplayPlan] = useState(false);
   const [err, setErr] = useState(null);
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
+  const [generationStatus, setGenerationStatus] = useState({
+    pending: false,
+    error: null,
+    message: null
+  });
+  const [planHistory, setPlanHistory] = useState([]);
+  const [planHistoryLoading, setPlanHistoryLoading] = useState(false);
+  const [planHistoryError, setPlanHistoryError] = useState(null);
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
 
   const {
     markers,
@@ -75,6 +98,113 @@ export default function PlanDetail() {
     if (!id) return;
     const ac = new AbortController();
     const { signal } = ac;
+    let pollingInterval = null;
+
+    async function loadRecommendations(itineraryData) {
+      const recommendationsData = await getItineraryRecommendations(id, 0, 50);
+      const recommendations = recommendationsData?.items || [];
+
+      const transformedAttractions = recommendations.map((place, index) => ({
+        ...place,
+        marker_id: index + 1,
+        place_id: place.id,
+        latitude: place.location?.lat || 37.7749,
+        longitude: place.location?.lng || -122.4194,
+        location: {
+          lat: place.location?.lat || 37.7749,
+          lng: place.location?.lng || -122.4194
+        },
+        name: place.name,
+        address: place.address,
+        categories: place.categories || [],
+        itineraryPlaceId: place.itineraryPlaceRecordId,
+        pinned: place.pinned || false,
+      }));
+
+      setAttractions(transformedAttractions);
+
+      const pinnedPlaceIds = transformedAttractions
+        .filter(place => place.pinned)
+        .map(place => place.place_id);
+      setInterests(pinnedPlaceIds);
+
+      const newCenter = calculateMapCenter(transformedAttractions);
+      setMapCenter(newCenter);
+
+      transformedAttractions.forEach((p, i) => {
+        const placeWithGeometry = {
+          ...p,
+          geometry: {
+            location: {
+              lat: p.latitude || 37.7749,
+              lng: p.longitude || -122.4194
+            }
+          }
+        };
+        addFromPlace(placeWithGeometry, i);
+      });
+
+      const placesForFitting = transformedAttractions.map(p => ({
+        ...p,
+        location: {
+          lat: p.latitude || 37.7749,
+          lng: p.longitude || -122.4194
+        }
+      }));
+      fitToPlaces(placesForFitting);
+    }
+
+    async function pollGenerationStatus(itineraryData, pollCount = 0) {
+      const MAX_POLLS = 12; // 12 polls * 5 seconds = 60 seconds max
+
+      if (pollCount >= MAX_POLLS) {
+        setGenerationStatus({
+          pending: false,
+          error: 'Recommendation generation timed out. Please refresh the page.',
+          message: null
+        });
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const updatedItinerary = await getItineraryById(id);
+        const aiMetadata = updatedItinerary?.aiMetadata || {};
+
+        if (aiMetadata.generation_pending === false) {
+          // Generation completed
+          if (aiMetadata.generation_error) {
+            setGenerationStatus({
+              pending: false,
+              error: aiMetadata.generation_error,
+              message: null
+            });
+          } else {
+            setGenerationStatus({
+              pending: false,
+              error: null,
+              message: `Successfully generated ${aiMetadata.generated_places_count || 0} recommendations`
+            });
+            await loadRecommendations(updatedItinerary);
+          }
+          setLoading(false);
+        } else {
+          // Still generating, continue polling
+          pollingInterval = setTimeout(() => {
+            pollGenerationStatus(itineraryData, pollCount + 1);
+          }, 5000);
+        }
+      } catch (e) {
+        if (e.name !== "AbortError") {
+          setGenerationStatus({
+            pending: false,
+            error: 'Failed to check generation status',
+            message: null
+          });
+          setLoading(false);
+        }
+      }
+    }
 
     async function run() {
       try {
@@ -83,11 +213,8 @@ export default function PlanDetail() {
         setAttractions([]);
         clearMarkers();
 
-        // Fetch itinerary details and recommendations from backend
-        const [itineraryData, recommendationsData] = await Promise.all([
-          getItineraryById(id),
-          getItineraryRecommendations(id, 0, 50) // Get more recommendations
-        ]);
+        // Fetch itinerary details first
+        const itineraryData = await getItineraryById(id);
 
         // Set basic trip info
         setDestination(itineraryData?.destinationCity ?? null);
@@ -96,80 +223,51 @@ export default function PlanDetail() {
           setSearchParams(searchParams);
         }
 
-        // Transform recommendations to match the expected attractions format
-        const recommendations = recommendationsData?.items || [];
-        
-        const transformedAttractions = recommendations.map((place, index) => ({
-          ...place,
-          marker_id: index + 1,
-          place_id: place.id,
-          // Extract lat/lng from the backend's location object
-          latitude: place.location?.lat || 37.7749, // Fallback to SF coordinates
-          longitude: place.location?.lng || -122.4194,
-          location: {
-            lat: place.location?.lat || 37.7749,
-            lng: place.location?.lng || -122.4194
-          },
-          // Map backend fields to expected format
-          name: place.name,
-          address: place.address,
-          categories: place.categories || [],
-          // Store the itineraryPlaceRecordId for API calls - this is what the API expects as itineraryPlaceId
-          itineraryPlaceId: place.itineraryPlaceRecordId,
-          // Track pinned status (default to false as per your note)
-          pinned: place.pinned || false,
-        }));
+        // Check AI generation status
+        const aiMetadata = itineraryData?.aiMetadata || {};
 
-        setAttractions(transformedAttractions);
-
-        // Initialize interests based on pinned places
-        const pinnedPlaceIds = transformedAttractions
-          .filter(place => place.pinned)
-          .map(place => place.place_id);
-        setInterests(pinnedPlaceIds);
-
-        // Calculate and set map center based on actual location data
-        const newCenter = calculateMapCenter(transformedAttractions);
-        setMapCenter(newCenter);
-
-        // Add markers to map
-        transformedAttractions.forEach((p, i) => {
-          // Ensure the data structure matches what useMapMarkers expects
-          const placeWithGeometry = {
-            ...p,
-            geometry: { 
-              location: {
-                lat: p.latitude || 37.7749,
-                lng: p.longitude || -122.4194
-              }
-            }
-          };
-          addFromPlace(placeWithGeometry, i);
-        });
-        
-        // fitToPlaces expects places with .location property
-        const placesForFitting = transformedAttractions.map(p => ({
-          ...p,
-          location: {
-            lat: p.latitude || 37.7749,
-            lng: p.longitude || -122.4194
-          }
-        }));
-        fitToPlaces(placesForFitting);
+        if (aiMetadata.generation_pending === true) {
+          // AI is still generating recommendations
+          setGenerationStatus({
+            pending: true,
+            error: null,
+            message: 'This may take 30-60 seconds...'
+          });
+          // Start polling
+          pollGenerationStatus(itineraryData);
+        } else if (aiMetadata.generation_error) {
+          // Generation failed
+          setGenerationStatus({
+            pending: false,
+            error: aiMetadata.generation_error,
+            message: null
+          });
+          setLoading(false);
+        } else {
+          // Generation already completed
+          setGenerationStatus({
+            pending: false,
+            error: null,
+            message: null
+          });
+          await loadRecommendations(itineraryData);
+          setLoading(false);
+        }
 
       } catch (e) {
-        // Aborted requests should not be shown as error messages
         if (e.name !== "AbortError") setErr(e);
-      } finally {
         setLoading(false);
       }
     }
 
     run();
 
-    // Cleanup: cancel the request
+    // Cleanup: cancel the request and clear polling
     return () => {
       ac.abort();
+      if (pollingInterval) {
+        clearTimeout(pollingInterval);
+      }
     };
   }, [
     id,
@@ -253,17 +351,17 @@ export default function PlanDetail() {
     if (!displayPlan) {
       try {
         setLoading(true);
-        
+
         // Build the plan request based on current interests
         // According to OpenAPI spec, if interestPlaceIds is omitted, it uses all current interests
         const planRequest = {
           // Optional: include specific place IDs if needed
           // interestPlaceIds: interests,
-          
+
           // Optional: override dates if needed
           // startDate: "2025-10-01T15:00:00+08:00",
           // endDate: "2025-10-05T20:00:00+08:00",
-          
+
           // Optional planning preferences
           travelMode: "DRIVING", // Default, could be made configurable
           dailyStart: "09:00",
@@ -272,7 +370,7 @@ export default function PlanDetail() {
           minimizeTransfers: false,
           balanceCategories: true
         };
-        
+
         console.log('Calling planItinerary with:', { itineraryId: id, planRequest });
         const planData = await planItinerary(id, planRequest);
         setPlan(planData);
@@ -289,20 +387,59 @@ export default function PlanDetail() {
     setDisplayPlan((prev) => !prev);
   };
 
+  // Handle dropdown menu
+  const handleMenuClick = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
+
+  // Load plan history
+  const loadPlanHistory = async () => {
+    try {
+      setPlanHistoryLoading(true);
+      setPlanHistoryError(null);
+      const history = await getPlanHistory(id);
+      setPlanHistory(Array.isArray(history) ? history : []);
+      setShowHistoryDrawer(true);
+    } catch (error) {
+      console.error('Failed to load plan history:', error);
+      setPlanHistoryError('Failed to load plan history');
+    } finally {
+      setPlanHistoryLoading(false);
+    }
+    handleMenuClose();
+  };
+
+  // Select a historical plan to view
+  const handleSelectHistoricalPlan = (selectedPlan) => {
+    setPlan(selectedPlan);
+    setDisplayPlan(true);
+    setShowHistoryDrawer(false);
+  };
+
   return (
     <PageContainer maxWidth={false}>
       <Box
         sx={{ display: "flex", overflow: "hidden" }}
         height={{ xs: "calc(100vh - 56px)", sm: "calc(100vh - 64px)" }}
       >
-        <Box sx={{ display: "flex", flexDirection: "column", flex: 1, px: 4 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", flex: 1, px: 4, bgcolor: "#fafafa" }}>
           <Box
             sx={{
               flexShrink: 0,
               display: "flex",
               mb: 2,
+              py: 2,
+              px: 3,
+              mx: -4,
+              mt: -2,
               alignItems: "center",
-              borderBottom: "1px solid #333",
+              bgcolor: "white",
+              borderBottom: "2px solid #e0e0e0",
+              boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
             }}
           >
             <Typography variant="h6" fontWeight="bold">
@@ -311,15 +448,37 @@ export default function PlanDetail() {
             <Typography sx={{ ml: 4 }} variant="h6" fontWeight="bold">
               Places to visit ({interests.length})
             </Typography>
-            <Button
-              size="small"
-              sx={{ marginLeft: "auto", mb: 1 }}
-              variant="outlined"
-              onClick={togglePlanDisplay}
-              disabled={loading}
-            >
-              {displayPlan ? "Back" : "Generate Plan"}
-            </Button>
+            <Box sx={{ marginLeft: "auto", mb: 1 }}>
+              <ButtonGroup variant="outlined" size="small" disabled={loading}>
+                <Button onClick={togglePlanDisplay}>
+                  {displayPlan ? "Back" : "Generate Plan"}
+                </Button>
+                <Button
+                  size="small"
+                  onClick={handleMenuClick}
+                  sx={{ px: 1 }}
+                >
+                  <ArrowDropDownIcon />
+                </Button>
+              </ButtonGroup>
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={handleMenuClose}
+              >
+                <MenuItem onClick={loadPlanHistory}>
+                  <HistoryIcon sx={{ mr: 1, fontSize: 20 }} />
+                  View Plan History
+                  {planHistory.length > 0 && (
+                    <Badge
+                      badgeContent={planHistory.length}
+                      color="primary"
+                      sx={{ ml: 1 }}
+                    />
+                  )}
+                </MenuItem>
+              </Menu>
+            </Box>
           </Box>
           <Box
             sx={{
@@ -335,6 +494,67 @@ export default function PlanDetail() {
               <Box sx={{ mb: 2, p: 2, bgcolor: "error.light", borderRadius: 1 }}>
                 <Typography color="error" variant="body2">
                   Error: {err.message || 'Failed to load data'}
+                </Typography>
+              </Box>
+            )}
+            {generationStatus.pending && (
+              <Box
+                sx={{
+                  mb: 2,
+                  p: 4,
+                  borderRadius: 3,
+                  textAlign: 'center',
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  boxShadow: '0 8px 32px rgba(102, 126, 234, 0.3)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    pointerEvents: 'none'
+                  }
+                }}
+              >
+                <CircularProgress
+                  size={40}
+                  sx={{
+                    color: 'white',
+                    mb: 2
+                  }}
+                />
+                <Typography
+                  variant="h5"
+                  sx={{
+                    color: 'white',
+                    fontWeight: 600,
+                    mb: 1.5,
+                    position: 'relative',
+                    zIndex: 1
+                  }}
+                >
+                  AI is working on your recommendations
+                </Typography>
+                <Typography
+                  variant="body1"
+                  sx={{
+                    color: 'rgba(255, 255, 255, 0.9)',
+                    position: 'relative',
+                    zIndex: 1
+                  }}
+                >
+                  {generationStatus.message}
+                </Typography>
+              </Box>
+            )}
+            {generationStatus.error && (
+              <Box sx={{ mb: 2, p: 2, bgcolor: "warning.light", borderRadius: 1 }}>
+                <Typography color="warning.dark" variant="body2">
+                  {generationStatus.error}
                 </Typography>
               </Box>
             )}
@@ -398,6 +618,16 @@ export default function PlanDetail() {
           </MapCanvas>
         </Box>
       </Box>
+
+      {/* Plan History Drawer */}
+      <PlanHistoryDrawer
+        open={showHistoryDrawer}
+        onClose={() => setShowHistoryDrawer(false)}
+        planHistory={planHistory}
+        loading={planHistoryLoading}
+        error={planHistoryError}
+        onSelectPlan={handleSelectHistoricalPlan}
+      />
     </PageContainer>
   );
 }

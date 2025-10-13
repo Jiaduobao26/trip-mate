@@ -1,5 +1,5 @@
-import { Box, Typography, Checkbox, FormControlLabel, FormGroup } from '@mui/material';
-import { travelStyles, transportationOptions } from './travelSetupOptions'
+import { Box, Typography, Checkbox, FormControlLabel, FormGroup, Radio, RadioGroup } from '@mui/material';
+import { travelStyles, transportationOptions, travelPaceOptions } from './travelSetupOptions'
 import SmallButton from "../SmallButton";
 
 const TravelPreferences = ({ onPrev, onNext, onChange, preferences }) => {
@@ -13,6 +13,14 @@ const TravelPreferences = ({ onPrev, onNext, onChange, preferences }) => {
         newPrefs[category] = [...newPrefs[category], option];
       }
 
+      return newPrefs;
+    });
+  };
+
+  const handleRadioChange = (category, optionId) => {
+    onChange(prev => {
+      const newPrefs = { ...prev };
+      newPrefs[category] = optionId;
       return newPrefs;
     });
   };
@@ -47,6 +55,35 @@ const TravelPreferences = ({ onPrev, onNext, onChange, preferences }) => {
     </>
   );
 
+  const renderRadioGroup = (title, options, category) => (
+    <>
+      <Typography variant="body1" sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+        {title}
+      </Typography>
+      <RadioGroup
+        value={preferences[category] || ''}
+        onChange={(e) => handleRadioChange(category, e.target.value)}
+        row
+        sx={{ flexWrap: 'wrap' }}
+      >
+        {options.map((option) => (
+          <Box key={option.id} sx={{ width: '45%' }}>
+            <FormControlLabel
+              value={option.id}
+              control={<Radio size="small" />}
+              label={
+                <Box display="flex" alignItems="center" gap={1}>
+                  <span>{option.icon}</span>
+                  <span>{option.label}</span>
+                </Box>
+              }
+            />
+          </Box>
+        ))}
+      </RadioGroup>
+    </>
+  );
+
   return (
     <Box sx={{ mx: 'auto' }}>
       {renderCheckboxGroup(
@@ -55,10 +92,16 @@ const TravelPreferences = ({ onPrev, onNext, onChange, preferences }) => {
         "travelStyle"
       )}
 
-      {renderCheckboxGroup(
+      {renderRadioGroup(
         "How do you prefer to get around?",
         transportationOptions,
         "transportation"
+      )}
+
+      {renderRadioGroup(
+        "What's your travel pace?",
+        travelPaceOptions,
+        "travelPace"
       )}
 
       <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>

@@ -46,11 +46,13 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
+  const [elderly, setElderly] = useState(0);
   const [pets, setPets] = useState(0);
   const [budget, setBudget] = useState('1');
   const [preferences, setPreferences] = useState({
     travelStyle: [],
-    transportation: [],
+    transportation: '', // Single-select string value (DRIVING/TRANSIT/WALKING/BICYCLING)
+    travelPace: '', // Single-select string value (RELAXED/MODERATE/PACKED)
   });
   const [mustSee, setMustSee] = useState('');
   const [dietaryRestrictions, setDietaryRestrictions] = useState([]);
@@ -90,13 +92,14 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
         adults,
         children,
         infants,
+        elderly,
         pets,
       },
-      budget: +budget,
+      budget: budget, // Keep as string to match budgetOptions.id type
       preferences: {
-        travelStyle: preferences?.travelStyle.map(o => o.label) || [],
-        transportation: preferences?.transportation.map(o => o.label) || [],
-        dietaryRestrictions: dietaryRestrictions.map(o => o.label) || [],
+        travelStyle: preferences?.travelStyle.map(o => o.id) || [], // Now array of enum strings
+        transportation: preferences?.transportation || '', // Single enum string value
+        travelPace: preferences?.travelPace || '', // Single enum string value (RELAXED/MODERATE/PACKED)
         mustSeePlaces: mustSee || '',   // string
       },
     };
@@ -192,10 +195,12 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
                   adults={adults}
                   children={children}
                   infants={infants}
+                  elderly={elderly}
                   pets={pets}
                   onAdultsChange={(e) => setAdults(e)}
                   onChildrenChange={(e) => setChildren(e)}
                   onInfantsChange={(e) => setInfants(e)}
+                  onElderlyChange={(e) => setElderly(e)}
                   onPetsChange={(e) => setPets(e)}
                   onPrev={() => setTabValue('1')}
                   onNext={() => setTabValue('3')}
