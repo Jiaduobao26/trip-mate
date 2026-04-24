@@ -49,7 +49,7 @@ const buildClosureMap = (warnings) => {
 /**
  * Timeline component
  */
-export default function ItineraryTimeline({ response, alternate = true }) {
+export default function ItineraryTimeline({ response, alternate = true, destination }) {
   const data = React.useMemo(() => {
     return typeof response === "string" ? JSON.parse(response) : response;
   }, [response]);
@@ -59,10 +59,37 @@ export default function ItineraryTimeline({ response, alternate = true }) {
     [data]
   );
 
+  const generateTitle = () => {
+    if (!data.days || data.days.length === 0) {
+      return destination ? `${destination} Itinerary` : "Your Itinerary";
+    }
+
+    const startDate = new Date(data.days[0].date + "T00:00:00");
+    const endDate = new Date(data.days[data.days.length - 1].date + "T00:00:00");
+    
+    const dateOptions = { month: 'short', day: 'numeric' };
+    const yearOptions = { year: 'numeric' };
+    
+    let dateRange;
+    if (data.days.length === 1) {
+      dateRange = startDate.toLocaleDateString(undefined, { ...dateOptions, ...yearOptions });
+    } else if (startDate.getFullYear() === endDate.getFullYear()) {
+      dateRange = `${startDate.toLocaleDateString(undefined, dateOptions)} - ${endDate.toLocaleDateString(undefined, { ...dateOptions, ...yearOptions })}`;
+    } else {
+      dateRange = `${startDate.toLocaleDateString(undefined, { ...dateOptions, ...yearOptions })} - ${endDate.toLocaleDateString(undefined, { ...dateOptions, ...yearOptions })}`;
+    }
+
+    if (destination) {
+      return `${destination} • ${dateRange}`;
+    } else {
+      return `Travel Itinerary • ${dateRange}`;
+    }
+  };
+
   return (
     <Box sx={{ p: 2 }}>
       <Typography variant="h5" gutterBottom>
-        Itinerary #{data.itineraryId}
+        {generateTitle()}
       </Typography>
 
       {data.days.map((day) => (

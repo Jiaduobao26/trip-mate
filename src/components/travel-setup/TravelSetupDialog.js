@@ -125,6 +125,16 @@ const TravelSetupDialog = ({ open, onClose, title, onConfirm, destination = { na
     };
     try {
       setSubmitting(true);
+      
+      // Debug authentication state
+      console.log('[designTrip] Payload:', payload);
+      const token = localStorage.getItem('authToken');
+      console.log('[designTrip] Auth token available:', !!token);
+      if (!token) {
+        alert('You must be logged in to create a trip. Please log in first.');
+        return;
+      }
+      
       const res = await createTrip(payload);
       // parent component may want to do something with the result
       // if (res?.success && typeof onConfirm === 'function') {

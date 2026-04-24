@@ -27,7 +27,9 @@ export default function PlanList() {
   }, []);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Container maxWidth="xl" sx={{ py: 2 }}>
+      {" "}
+      {/* Changed from lg to xl for more width */}
       <Box mb={4}>
         <Typography variant="h4" fontWeight="bold" gutterBottom>
           Your Trip Plans
@@ -36,7 +38,6 @@ export default function PlanList() {
           Manage and view your travel itineraries
         </Typography>
       </Box>
-
       <PlansList itineraries={itineraries} loading={loading} error={error} />
     </Container>
   );
