@@ -85,6 +85,7 @@ export default function PlanCard({ itinerary }) {
           sx={{ height: 200, objectFit: "cover" }}
           image={imageUrl || "/images/destinations/default.jpg"}
           alt={itinerary.destinationCity}
+          onError={(e) => { e.target.src = "/images/destinations/default.jpg"; }}
         />
 
         <CardContent sx={{ p: 2 }}>
