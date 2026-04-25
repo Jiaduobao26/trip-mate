@@ -58,13 +58,7 @@ export default function PlansList({ itineraries, loading, error }) {
           lg={3} // 4 cards per row on large screens (desktop)
           xl={2.4} // 5 cards per row on extra large screens (large desktop) - changed from 3 to 2.4
           key={itinerary.id}
-          sx={{
-            display: "flex", // Ensure flex behavior
-            "& > *": {
-              width: "100%", // Force child (card) to take full width
-              minWidth: 0, // Allow shrinking if needed
-            },
-          }}
+          sx={{ display: "flex" }}
         >
           <PlanCardWithPhoto itinerary={itinerary} />
         </Grid>

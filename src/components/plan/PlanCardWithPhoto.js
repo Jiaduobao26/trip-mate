@@ -71,8 +71,7 @@ export default function PlanCardWithPhoto({ itinerary }) {
   return (
     <Card
       sx={{
-        width: "100%",
-        height: "100%",
+        width: 300,
         display: "flex",
         flexDirection: "column",
         borderRadius: 2,
@@ -95,7 +94,7 @@ export default function PlanCardWithPhoto({ itinerary }) {
           component="img"
           sx={{
             width: "100%",
-            aspectRatio: "16/9", // Enforce aspect ratio
+            height: 200,
             objectFit: "cover",
           }}
           image={getImageUrl()}
